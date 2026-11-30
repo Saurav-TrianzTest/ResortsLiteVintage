@@ -4,6 +4,12 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
+import software.amazon.awssdk.regions.Region;
+import software.amazon.awssdk.services.secretsmanager.SecretsManagerClient;
+import software.amazon.awssdk.services.secretsmanager.model.GetSecretValueRequest;
+import software.amazon.awssdk.services.secretsmanager.model.GetSecretValueResponse;
+import com.fasterxml.jackson.databind.ObjectMapper;
+
 import java.security.MessageDigest;
 import java.util.HashMap;
 import java.util.Map;
@@ -19,8 +25,73 @@ public class BookingService {
     // If this repo is pushed to GitHub (even private), credentials are permanently exposed
     // in git history. AWS Secrets Manager or Parameter Store must be used instead.
     private static final String DB_HOST = "db-prod.resorts-internal.com"; // cr-java-0021
-    private static final String DB_USER = "admin";                         // sec-cred-001
-    private static final String DB_PASS = "Resort$Pass#2019!";             // sec-cred-001
+
+    // cr-java-0069: DB_USER and DB_PASS are no longer hardcoded.
+    // Credentials are retrieved at runtime from AWS Secrets Manager using the secret name
+    // defined by the environment variable DB_SECRET_NAME (default: "resortslite/db/credentials").
+    // The secret is expected to be a JSON object with "username" and "password" keys, e.g.:
+    //   { "username": "admin", "password": "Resort$Pass#2019!" }
+    private static final String DB_SECRET_NAME =
+            System.getenv("DB_SECRET_NAME") != null
+                    ? System.getenv("DB_SECRET_NAME")
+                    : "resortslite/db/credentials";
+
+    private static final String AWS_REGION =
+            System.getenv("AWS_REGION") != null
+                    ? System.getenv("AWS_REGION")
+                    : "us-east-1";
+
+    /**
+     * Retrieves the database username from AWS Secrets Manager.
+     * The secret identified by DB_SECRET_NAME must be a JSON object containing
+     * a "username" field.
+     *
+     * @return the database username stored in AWS Secrets Manager
+     */
+    private String getDbUser() {
+        return getDbSecret("username");
+    }
+
+    /**
+     * Retrieves the database password from AWS Secrets Manager.
+     * The secret identified by DB_SECRET_NAME must be a JSON object containing
+     * a "password" field.
+     *
+     * @return the database password stored in AWS Secrets Manager
+     */
+    private String getDbPass() {
+        return getDbSecret("password");
+    }
+
+    /**
+     * Fetches a specific field from the JSON secret stored in AWS Secrets Manager
+     * under the secret name DB_SECRET_NAME.
+     *
+     * @param field the JSON key to extract ("username" or "password")
+     * @return the value of the requested field from the secret
+     * @throws RuntimeException if the secret cannot be retrieved or parsed
+     */
+    private String getDbSecret(String field) {
+        SecretsManagerClient client = SecretsManagerClient.builder()
+                .region(Region.of(AWS_REGION))
+                .build();
+        try {
+            GetSecretValueRequest request = GetSecretValueRequest.builder()
+                    .secretId(DB_SECRET_NAME)
+                    .build();
+            GetSecretValueResponse response = client.getSecretValue(request);
+            String secretJson = response.secretString();
+            ObjectMapper mapper = new ObjectMapper();
+            Map<String, String> secretMap = mapper.readValue(secretJson, Map.class);
+            return secretMap.get(field);
+        } catch (Exception e) {
+            throw new RuntimeException(
+                    "Failed to retrieve DB credential field '" + field
+                    + "' from AWS Secrets Manager secret '" + DB_SECRET_NAME + "'", e);
+        } finally {
+            client.close();
+        }
+    }
 
     // VIOLATION cr-java-0021 [Cloud Compatibility / Mandatory]: Hardcoded infrastructure
     // hostname. Cloud IP addresses and service endpoints change on restart, redeployment,

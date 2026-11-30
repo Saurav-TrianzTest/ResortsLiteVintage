@@ -19,7 +19,22 @@
 
     <properties>
         <java.version>1.8</java.version>
+        <!-- AWS SDK for Java v2 BOM version -->
+        <aws.sdk.version>2.25.11</aws.sdk.version>
     </properties>
+
+    <dependencyManagement>
+        <dependencies>
+            <!-- AWS SDK for Java v2 BOM — manages all AWS SDK module versions -->
+            <dependency>
+                <groupId>software.amazon.awssdk</groupId>
+                <artifactId>bom</artifactId>
+                <version>${aws.sdk.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
 
     <dependencies>
         <dependency>
@@ -46,6 +61,38 @@
             <groupId>com.h2database</groupId>
             <artifactId>h2</artifactId>
             <scope>runtime</scope>
+        </dependency>
+
+        <!-- AWS SDK for Java v2 — S3 client (cr-java-0061: replaces local file-system operations) -->
+        <dependency>
+            <groupId>software.amazon.awssdk</groupId>
+            <artifactId>s3</artifactId>
+        </dependency>
+        <!-- AWS SDK for Java v2 — URL connection HTTP client (required for synchronous S3Client) -->
+        <dependency>
+            <groupId>software.amazon.awssdk</groupId>
+            <artifactId>url-connection-client</artifactId>
+        </dependency>
+        <!-- AWS SDK for Java v2 — Secrets Manager client (cr-java-0069: replaces hardcoded DB credentials) -->
+        <dependency>
+            <groupId>software.amazon.awssdk</groupId>
+            <artifactId>secretsmanager</artifactId>
+        </dependency>
+
+        <!-- cr-java-0065 remediation: Spring Session Data Redis — stores HTTP session
+             attributes in Amazon ElastiCache for Redis instead of in-process JVM memory.
+             Enables stateless application instances and horizontal scaling without sticky
+             sessions. Requires spring.session.store-type=redis in application.properties
+             and REDIS_HOST / REDIS_PORT environment variables pointing to the ElastiCache
+             cluster endpoint. -->
+        <dependency>
+            <groupId>org.springframework.session</groupId>
+            <artifactId>spring-session-data-redis</artifactId>
+        </dependency>
+        <!-- Spring Data Redis (Lettuce client) — required by Spring Session Data Redis -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-data-redis</artifactId>
         </dependency>
     </dependencies>
 
