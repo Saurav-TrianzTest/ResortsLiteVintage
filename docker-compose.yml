@@ -1,0 +1,25 @@
+services:
+  resortslite:
+    build: .
+    image: resortslite:latest
+    container_name: resortslite
+    ports:
+      - "8080:8080"
+    environment:
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-prod}
+      SPRING_DATASOURCE_URL: ${SPRING_DATASOURCE_URL:-jdbc:h2:mem:resortdb;DB_CLOSE_DELAY=-1}
+      SPRING_DATASOURCE_USERNAME: ${SPRING_DATASOURCE_USERNAME:-sa}
+      SPRING_DATASOURCE_PASSWORD: ${SPRING_DATASOURCE_PASSWORD:?set SPRING_DATASOURCE_PASSWORD}
+      APP_PAYMENT_ENDPOINT: ${APP_PAYMENT_ENDPOINT:-http://payment-svc.internal:9090/charge}
+      APP_INVENTORY_ENDPOINT: ${APP_INVENTORY_ENDPOINT:-http://inventory-svc.internal:8081/rooms}
+      APP_NOTIFICATION_ENDPOINT: ${APP_NOTIFICATION_ENDPOINT:-http://notify.internal:7070/send}
+      REPORT_BASE_PATH: ${REPORT_BASE_PATH:-/app/reports/}
+      BACKUP_PATH: ${BACKUP_PATH:-/app/backups/}
+    volumes:
+      - resortslite-reports:/app/reports
+      - resortslite-backups:/app/backups
+    restart: unless-stopped
+
+volumes:
+  resortslite-reports:
+  resortslite-backups:

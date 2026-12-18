@@ -1,0 +1,69 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: resortslite
+  namespace: "{{NAMESPACE}}"
+  labels:
+    app: resortslite
+    name: resortslite
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: resortslite
+  template:
+    metadata:
+      labels:
+        app: resortslite
+        name: resortslite
+    spec:
+      containers:
+        - name: resortslite
+          image: "{{IMAGE_URI}}"
+          ports:
+            - containerPort: 8080
+          env:
+            - name: SPRING_PROFILES_ACTIVE
+              value: "prod"
+            - name: SPRING_DATASOURCE_URL
+              value: "{{SPRING_DATASOURCE_URL}}"
+            - name: SPRING_DATASOURCE_USERNAME
+              value: "{{SPRING_DATASOURCE_USERNAME}}"
+            - name: SPRING_DATASOURCE_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: resortslite-secrets
+                  key: SPRING_DATASOURCE_PASSWORD
+            - name: APP_PAYMENT_ENDPOINT
+              value: "{{APP_PAYMENT_ENDPOINT}}"
+            - name: APP_INVENTORY_ENDPOINT
+              value: "{{APP_INVENTORY_ENDPOINT}}"
+            - name: APP_NOTIFICATION_ENDPOINT
+              value: "{{APP_NOTIFICATION_ENDPOINT}}"
+            - name: REPORT_BASE_PATH
+              value: "/app/reports/"
+            - name: BACKUP_PATH
+              value: "/app/backups/"
+          resources:
+            requests:
+              cpu: "250m"
+              memory: "512Mi"
+            limits:
+              cpu: "500m"
+              memory: "1Gi"
+          livenessProbe:
+            httpGet:
+              path: /actuator/health
+              port: 8080
+            initialDelaySeconds: 45
+            periodSeconds: 15
+            timeoutSeconds: 5
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /actuator/health
+              port: 8080
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
